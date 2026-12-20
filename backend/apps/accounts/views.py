@@ -29,11 +29,11 @@ class RegisterView(APIView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = AccountService.register_user(**serializer.validated_data)
+        registered_user = AccountService.register_user(**serializer.validated_data)
         return Response(
             {
                 "message": "User registered successfully",
-                "user": UserProfileSerializer(user).data,
+                "user": UserProfileSerializer(registered_user).data,
             },
             status=status.HTTP_201_CREATED,
         )
@@ -46,13 +46,13 @@ class LoginView(APIView):
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        auth_data = AccountService.authenticate_user(**serializer.validated_data)
+        authentication_payload = AccountService.authenticate_user(**serializer.validated_data)
         return Response(
             {
-                "access_token": auth_data["access_token"],
-                "refresh_token": auth_data["refresh_token"],
-                "token_type": auth_data["token_type"],
-                "user": UserProfileSerializer(auth_data["user"]).data,
+                "access_token": authentication_payload["access_token"],
+                "refresh_token": authentication_payload["refresh_token"],
+                "token_type": authentication_payload["token_type"],
+                "user": UserProfileSerializer(authentication_payload["user"]).data,
             },
             status=status.HTTP_200_OK,
         )
@@ -74,8 +74,8 @@ class MeProfileView(APIView):
     def patch(self, request):
         serializer = ProfileUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = AccountService.update_profile(request.user, serializer.validated_data)
-        return Response(UserProfileSerializer(user).data, status=status.HTTP_200_OK)
+        updated_user = AccountService.update_profile(request.user, serializer.validated_data)
+        return Response(UserProfileSerializer(updated_user).data, status=status.HTTP_200_OK)
 
 
 class ChangePasswordView(APIView):

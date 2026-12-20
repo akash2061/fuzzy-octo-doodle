@@ -7,95 +7,92 @@ from .models import Report
 
 User = get_user_model()
 
+VALID_PASSWORD = "StrongPassword123!"
+
 
 class ModerationAPITests(APITestCase):
     def setUp(self):
-        self.player1 = User.objects.create_user(
+        self.reporter = User.objects.create_user(
             username="reporter",
             email="reporter@example.com",
-            password="StrongPassword123!",
+            password=VALID_PASSWORD,
         )
-        self.player2 = User.objects.create_user(
+        self.offender = User.objects.create_user(
             username="offender",
             email="offender@example.com",
-            password="StrongPassword123!",
+            password=VALID_PASSWORD,
         )
-        self.admin = User.objects.create_user(
+        self.administrator = User.objects.create_user(
             username="admin_mod",
             email="admin@example.com",
-            password="StrongPassword123!",
+            password=VALID_PASSWORD,
             role=User.Role.ADMIN,
         )
 
     def test_report_review_suspend_and_restore_flow(self):
-        # Player 1 reports Player 2
-        self.client.force_authenticate(user=self.player1)
-        create_resp = self.client.post(
+        self.client.force_authenticate(user=self.reporter)
+        create_report_response = self.client.post(
             reverse("report-create"),
             {
-                "reported_user_id": self.player2.id,
+                "reported_user_id": self.offender.id,
                 "reason": "Abusive chat during game",
                 "message_content": "rude message",
             },
             format="json",
         )
-        self.assertEqual(create_resp.status_code, status.HTTP_201_CREATED)
-        report_id = create_resp.data["id"]
+        self.assertEqual(create_report_response.status_code, status.HTTP_201_CREATED)
+        report_id = create_report_response.data["id"]
 
-        # Regular player cannot access admin reports
-        forbidden_resp = self.client.get(reverse("admin-report-list"))
-        self.assertEqual(forbidden_resp.status_code, status.HTTP_403_FORBIDDEN)
+        forbidden_response = self.client.get(reverse("admin-report-list"))
+        self.assertEqual(forbidden_response.status_code, status.HTTP_403_FORBIDDEN)
 
-        # Admin views report, marks action taken, and suspends offender
-        self.client.force_authenticate(user=self.admin)
-        list_resp = self.client.get(reverse("admin-report-list"))
-        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_resp.data), 1)
+        self.client.force_authenticate(user=self.administrator)
+        report_list_response = self.client.get(reverse("admin-report-list"))
+        self.assertEqual(report_list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(report_list_response.data), 1)
 
-        review_resp = self.client.patch(
+        review_response = self.client.patch(
             reverse("admin-report-review", kwargs={"report_id": report_id}),
             {"status": Report.Status.ACTION_TAKEN, "resolution_note": "Suspended user"},
             format="json",
         )
-        self.assertEqual(review_resp.status_code, status.HTTP_200_OK)
-        self.assertEqual(review_resp.data["status"], Report.Status.ACTION_TAKEN)
+        self.assertEqual(review_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(review_response.data["status"], Report.Status.ACTION_TAKEN)
 
-        suspend_resp = self.client.post(
-            reverse("admin-user-suspend", kwargs={"user_id": self.player2.id})
+        suspend_response = self.client.post(
+            reverse("admin-user-suspend", kwargs={"user_id": self.offender.id})
         )
-        self.assertEqual(suspend_resp.status_code, status.HTTP_200_OK)
-        self.player2.refresh_from_db()
-        self.assertEqual(self.player2.status, User.Status.SUSPENDED)
-
-        # Suspended user cannot log in
-        self.client.force_authenticate(user=None)
-        login_resp = self.client.post(
-            reverse("auth-login"),
-            {"email": "offender@example.com", "password": "StrongPassword123!"},
-            format="json",
-        )
-        self.assertEqual(login_resp.status_code, status.HTTP_403_FORBIDDEN)
-
-        # Admin restores user, and they can log in again
-        self.client.force_authenticate(user=self.admin)
-        restore_resp = self.client.post(
-            reverse("admin-user-restore", kwargs={"user_id": self.player2.id})
-        )
-        self.assertEqual(restore_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(suspend_response.status_code, status.HTTP_200_OK)
+        self.offender.refresh_from_db()
+        self.assertEqual(self.offender.status, User.Status.SUSPENDED)
 
         self.client.force_authenticate(user=None)
-        login_ok = self.client.post(
+        suspended_login_response = self.client.post(
             reverse("auth-login"),
-            {"email": "offender@example.com", "password": "StrongPassword123!"},
+            {"email": "offender@example.com", "password": VALID_PASSWORD},
             format="json",
         )
-        self.assertEqual(login_ok.status_code, status.HTTP_200_OK)
+        self.assertEqual(suspended_login_response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.administrator)
+        restore_response = self.client.post(
+            reverse("admin-user-restore", kwargs={"user_id": self.offender.id})
+        )
+        self.assertEqual(restore_response.status_code, status.HTTP_200_OK)
+
+        self.client.force_authenticate(user=None)
+        restored_login_response = self.client.post(
+            reverse("auth-login"),
+            {"email": "offender@example.com", "password": VALID_PASSWORD},
+            format="json",
+        )
+        self.assertEqual(restored_login_response.status_code, status.HTTP_200_OK)
 
     def test_cannot_report_self(self):
-        self.client.force_authenticate(user=self.player1)
-        resp = self.client.post(
+        self.client.force_authenticate(user=self.reporter)
+        self_report_response = self.client.post(
             reverse("report-create"),
-            {"reported_user_id": self.player1.id, "reason": "Self report"},
+            {"reported_user_id": self.reporter.id, "reason": "Self report"},
             format="json",
         )
-        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self_report_response.status_code, status.HTTP_400_BAD_REQUEST)

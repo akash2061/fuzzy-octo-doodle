@@ -1,5 +1,7 @@
 from django.urls import path
 
+from config.constants import API_ROUTES, URL_NAMES
+
 from .views import (
     ChangePasswordView,
     HealthCheckView,
@@ -10,10 +12,14 @@ from .views import (
 )
 
 urlpatterns = [
-    path("health", HealthCheckView.as_view(), name="health-check"),
-    path("auth/register", RegisterView.as_view(), name="auth-register"),
-    path("auth/login", LoginView.as_view(), name="auth-login"),
-    path("auth/logout", LogoutView.as_view(), name="auth-logout"),
-    path("auth/change-password", ChangePasswordView.as_view(), name="auth-change-password"),
-    path("users/me", MeProfileView.as_view(), name="users-me"),
+    path(API_ROUTES["HEALTH"], HealthCheckView.as_view(), name=URL_NAMES["HEALTH"]),
+    path(API_ROUTES["AUTH_REGISTER"], RegisterView.as_view(), name=URL_NAMES["AUTH_REGISTER"]),
+    path(API_ROUTES["AUTH_LOGIN"], LoginView.as_view(), name=URL_NAMES["AUTH_LOGIN"]),
+    path(API_ROUTES["AUTH_LOGOUT"], LogoutView.as_view(), name=URL_NAMES["AUTH_LOGOUT"]),
+    path(
+        API_ROUTES["AUTH_CHANGE_PASSWORD"],
+        ChangePasswordView.as_view(),
+        name=URL_NAMES["AUTH_CHANGE_PASSWORD"],
+    ),
+    path(API_ROUTES["USERS_ME"], MeProfileView.as_view(), name=URL_NAMES["USERS_ME"]),
 ]

@@ -4,33 +4,43 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, ValidationError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from config.constants import (
+    BEARER_TOKEN_TYPE,
+    EDITABLE_PROFILE_FIELDS,
+    PROVISIONAL_ELO_RATING,
+)
+
 User = get_user_model()
 
 
 class AccountService:
-    """Business logic for registration, authentication, and profile management."""
-
     @staticmethod
-    def register_user(*, username: str, email: str, password: str) -> User:
-        normalized_email = email.strip().lower()
-        normalized_username = username.strip()
-
-        if User.objects.filter(email__iexact=normalized_email).exists():
+    def _ensure_unique_registration(username: str, email: str) -> None:
+        if User.objects.filter(email__iexact=email).exists():
             raise ValidationError({"email": "A user with this email already exists."})
-        if User.objects.filter(username__iexact=normalized_username).exists():
+        if User.objects.filter(username__iexact=username).exists():
             raise ValidationError({"username": "A user with this username already exists."})
 
+    @staticmethod
+    def _validate_account_password(password: str, field_name: str, user: User | None = None) -> None:
         try:
-            validate_password(password)
-        except DjangoValidationError as exc:
-            raise ValidationError({"password": list(exc.messages)})
+            validate_password(password, user=user)
+        except DjangoValidationError as validation_error:
+            raise ValidationError({field_name: list(validation_error.messages)})
+
+    @classmethod
+    def register_user(cls, *, username: str, email: str, password: str) -> User:
+        normalized_email = email.strip().lower()
+        normalized_username = username.strip()
+        cls._ensure_unique_registration(normalized_username, normalized_email)
+        cls._validate_account_password(password, field_name="password")
 
         return User.objects.create_user(
             username=normalized_username,
             email=normalized_email,
             password=password,
             role=User.Role.PLAYER,
-            rating=1200,
+            rating=PROVISIONAL_ELO_RATING,
             status=User.Status.ACTIVE,
         )
 
@@ -38,53 +48,56 @@ class AccountService:
     def authenticate_user(*, email: str, password: str) -> dict:
         normalized_email = email.strip().lower()
         try:
-            user = User.objects.get(email__iexact=normalized_email)
+            account_user = User.objects.get(email__iexact=normalized_email)
         except User.DoesNotExist:
             raise AuthenticationFailed("Invalid email or password.")
 
-        if not user.check_password(password):
+        if not account_user.check_password(password):
             raise AuthenticationFailed("Invalid email or password.")
 
-        if user.is_suspended or not user.is_active:
+        if account_user.is_suspended or not account_user.is_active:
             raise PermissionDenied("Account is suspended.")
 
-        refresh = RefreshToken.for_user(user)
+        refresh_token = RefreshToken.for_user(account_user)
         return {
-            "access_token": str(refresh.access_token),
-            "refresh_token": str(refresh),
-            "token_type": "bearer",
-            "user": user,
+            "access_token": str(refresh_token.access_token),
+            "refresh_token": str(refresh_token),
+            "token_type": BEARER_TOKEN_TYPE,
+            "user": account_user,
         }
 
     @staticmethod
-    def update_profile(user: User, data: dict) -> User:
-        username = data.get("username")
-        if username is not None:
-            cleaned_username = username.strip()
-            if (
-                User.objects.filter(username__iexact=cleaned_username)
-                .exclude(pk=user.pk)
+    def update_profile(account_user: User, profile_data: dict) -> User:
+        requested_username = profile_data.get("username")
+        if requested_username is not None:
+            normalized_username = requested_username.strip()
+            username_is_taken = (
+                User.objects.filter(username__iexact=normalized_username)
+                .exclude(pk=account_user.pk)
                 .exists()
-            ):
+            )
+            if username_is_taken:
                 raise ValidationError({"username": "This username is already taken."})
-            user.username = cleaned_username
+            account_user.username = normalized_username
 
-        for field in ("bio", "avatar_url", "country"):
-            if field in data:
-                setattr(user, field, data[field])
+        for field_name in EDITABLE_PROFILE_FIELDS:
+            if field_name in profile_data:
+                setattr(account_user, field_name, profile_data[field_name])
 
-        user.save(update_fields=["username", "bio", "avatar_url", "country", "updated_at"])
-        return user
+        account_user.save(update_fields=["username", *EDITABLE_PROFILE_FIELDS, "updated_at"])
+        return account_user
 
-    @staticmethod
-    def change_password(user: User, *, current_password: str, new_password: str) -> None:
-        if not user.check_password(current_password):
+    @classmethod
+    def change_password(
+        cls,
+        account_user: User,
+        *,
+        current_password: str,
+        new_password: str,
+    ) -> None:
+        if not account_user.check_password(current_password):
             raise ValidationError({"current_password": "Current password is incorrect."})
 
-        try:
-            validate_password(new_password, user=user)
-        except DjangoValidationError as exc:
-            raise ValidationError({"new_password": list(exc.messages)})
-
-        user.set_password(new_password)
-        user.save(update_fields=["password", "updated_at"])
+        cls._validate_account_password(new_password, field_name="new_password", user=account_user)
+        account_user.set_password(new_password)
+        account_user.save(update_fields=["password", "updated_at"])

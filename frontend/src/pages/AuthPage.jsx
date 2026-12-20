@@ -1,44 +1,50 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ROUTES } from '../app/routes'
 import { useAuth } from '../context/AuthContext'
 
+const AUTH_MODE_LOGIN = 'login'
+const AUTH_MODE_REGISTER = 'register'
+
 export default function AuthPage() {
-  const [mode, setMode] = useState('login')
+  const [authMode, setAuthMode] = useState(AUTH_MODE_LOGIN)
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const { login, register, continueAsGuest } = useAuth()
   const navigate = useNavigate()
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    setError('')
-    setSuccess('')
-    setSubmitting(true)
+  const isLoginMode = authMode === AUTH_MODE_LOGIN
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setErrorMessage('')
+    setSuccessMessage('')
+    setIsSubmitting(true)
     try {
-      if (mode === 'login') {
+      if (isLoginMode) {
         await login(email, password)
-        navigate('/')
+        navigate(ROUTES.HOME)
       } else {
         await register(username, email, password)
-        setSuccess('Account created with a provisional 1200 Elo rating. You can now log in.')
-        setMode('login')
+        setSuccessMessage('Account created with a provisional 1200 Elo rating. You can now log in.')
+        setAuthMode(AUTH_MODE_LOGIN)
         setPassword('')
       }
-    } catch (err) {
-      setError(err.message)
+    } catch (error) {
+      setErrorMessage(error.message)
     } finally {
-      setSubmitting(false)
+      setIsSubmitting(false)
     }
   }
 
-  const handleGuest = () => {
+  const handleContinueAsGuest = () => {
     continueAsGuest()
-    navigate('/')
+    navigate(ROUTES.HOME)
   }
 
   return (
@@ -47,79 +53,79 @@ export default function AuthPage() {
         <div className="row-actions" style={{ marginBottom: '1rem' }}>
           <button
             type="button"
-            className={`btn ${mode === 'login' ? '' : 'btn-secondary'}`}
+            className={`btn ${isLoginMode ? '' : 'btn-secondary'}`}
             onClick={() => {
-              setMode('login')
-              setError('')
+              setAuthMode(AUTH_MODE_LOGIN)
+              setErrorMessage('')
             }}
           >
             Log In
           </button>
           <button
             type="button"
-            className={`btn ${mode === 'register' ? '' : 'btn-secondary'}`}
+            className={`btn ${!isLoginMode ? '' : 'btn-secondary'}`}
             onClick={() => {
-              setMode('register')
-              setError('')
+              setAuthMode(AUTH_MODE_REGISTER)
+              setErrorMessage('')
             }}
           >
             Sign Up
           </button>
         </div>
 
-        <h2>{mode === 'login' ? 'Welcome back' : 'Create your chess account'}</h2>
+        <h2>{isLoginMode ? 'Welcome back' : 'Create your chess account'}</h2>
         <p className="muted" style={{ marginTop: 0 }}>
-          {mode === 'login'
+          {isLoginMode
             ? 'Sign in to play rated games, join tournaments, and track your Elo.'
             : 'New accounts start at 1200 provisional Elo.'}
         </p>
 
-        {error && <div className="alert-error">{error}</div>}
-        {success && <div className="alert-success">{success}</div>}
+        {errorMessage && <div className="alert-error">{errorMessage}</div>}
+        {successMessage && <div className="alert-success">{successMessage}</div>}
 
         <form onSubmit={handleSubmit}>
-          {mode === 'register' && (
+          {!isLoginMode && (
             <div className="form-group">
-              <label htmlFor="username">Username</label>
+              <label htmlFor="auth-username">Username</label>
               <input
-                id="username"
+                id="auth-username"
                 type="text"
                 required
                 minLength={3}
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(event) => setUsername(event.target.value)}
                 placeholder="chess_player"
               />
             </div>
           )}
 
           <div className="form-group">
-            <label htmlFor="email">Email</label>
+            <label htmlFor="auth-email">Email</label>
             <input
-              id="email"
+              id="auth-email"
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(event) => setEmail(event.target.value)}
               placeholder="player@example.com"
             />
           </div>
 
           <div className="form-group">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="auth-password">Password</label>
             <input
-              id="password"
+              id="auth-password"
               type="password"
               required
               minLength={8}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(event) => setPassword(event.target.value)}
               placeholder="At least 8 characters"
             />
           </div>
 
-          <button type="submit" className="btn" style={{ width: '100%' }} disabled={submitting}>
-            {submitting ? 'Please wait...' : mode === 'login' ? 'Log In' : 'Create Account'}
+          <button type="submit" className="btn" style={{ width: '100%' }} disabled={isSubmitting}>
+            {isSubmitting ? 'Please wait...' : isLoginMode ? 'Log In' : 'Create Account'}
           </button>
         </form>
 
@@ -129,7 +135,7 @@ export default function AuthPage() {
           type="button"
           className="btn btn-secondary"
           style={{ width: '100%' }}
-          onClick={handleGuest}
+          onClick={handleContinueAsGuest}
         >
           Continue as Guest
         </button>

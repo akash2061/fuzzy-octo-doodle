@@ -8,36 +8,36 @@ export default function ProfilePage() {
   const [bio, setBio] = useState(user?.bio || '')
   const [country, setCountry] = useState(user?.country || '')
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || '')
-  const [profileMsg, setProfileMsg] = useState('')
-  const [profileErr, setProfileErr] = useState('')
+  const [profileSuccessMessage, setProfileSuccessMessage] = useState('')
+  const [profileErrorMessage, setProfileErrorMessage] = useState('')
 
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
-  const [pwMsg, setPwMsg] = useState('')
-  const [pwErr, setPwErr] = useState('')
+  const [passwordSuccessMessage, setPasswordSuccessMessage] = useState('')
+  const [passwordErrorMessage, setPasswordErrorMessage] = useState('')
 
-  const handleProfileSave = async (e) => {
-    e.preventDefault()
-    setProfileMsg('')
-    setProfileErr('')
+  const handleProfileSave = async (event) => {
+    event.preventDefault()
+    setProfileSuccessMessage('')
+    setProfileErrorMessage('')
     try {
-      const updated = await authApi.updateProfile({
+      const updatedUser = await authApi.updateProfile({
         username,
         bio,
         country,
         avatar_url: avatarUrl,
       })
-      setUser(updated)
-      setProfileMsg('Profile updated.')
-    } catch (err) {
-      setProfileErr(err.message)
+      setUser(updatedUser)
+      setProfileSuccessMessage('Profile updated.')
+    } catch (error) {
+      setProfileErrorMessage(error.message)
     }
   }
 
-  const handlePasswordSave = async (e) => {
-    e.preventDefault()
-    setPwMsg('')
-    setPwErr('')
+  const handlePasswordSave = async (event) => {
+    event.preventDefault()
+    setPasswordSuccessMessage('')
+    setPasswordErrorMessage('')
     try {
       await authApi.changePassword({
         current_password: currentPassword,
@@ -45,9 +45,9 @@ export default function ProfilePage() {
       })
       setCurrentPassword('')
       setNewPassword('')
-      setPwMsg('Password updated successfully.')
-    } catch (err) {
-      setPwErr(err.message)
+      setPasswordSuccessMessage('Password updated successfully.')
+    } catch (error) {
+      setPasswordErrorMessage(error.message)
     }
   }
 
@@ -58,46 +58,46 @@ export default function ProfilePage() {
         <p className="muted">
           Email: {user?.email} · Rating: <strong>{user?.rating}</strong> Elo
         </p>
-        {profileErr && <div className="alert-error">{profileErr}</div>}
-        {profileMsg && <div className="alert-success">{profileMsg}</div>}
+        {profileErrorMessage && <div className="alert-error">{profileErrorMessage}</div>}
+        {profileSuccessMessage && <div className="alert-success">{profileSuccessMessage}</div>}
 
         <form onSubmit={handleProfileSave}>
           <div className="form-group">
-            <label htmlFor="prof-username">Username</label>
+            <label htmlFor="profile-username">Username</label>
             <input
-              id="prof-username"
+              id="profile-username"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(event) => setUsername(event.target.value)}
               required
               minLength={3}
             />
           </div>
           <div className="form-group">
-            <label htmlFor="prof-country">Country</label>
+            <label htmlFor="profile-country">Country</label>
             <input
-              id="prof-country"
+              id="profile-country"
               value={country}
-              onChange={(e) => setCountry(e.target.value)}
+              onChange={(event) => setCountry(event.target.value)}
               placeholder="e.g. India, US"
             />
           </div>
           <div className="form-group">
-            <label htmlFor="prof-avatar">Avatar URL</label>
+            <label htmlFor="profile-avatar">Avatar URL</label>
             <input
-              id="prof-avatar"
+              id="profile-avatar"
               type="url"
               value={avatarUrl}
-              onChange={(e) => setAvatarUrl(e.target.value)}
+              onChange={(event) => setAvatarUrl(event.target.value)}
               placeholder="https://..."
             />
           </div>
           <div className="form-group">
-            <label htmlFor="prof-bio">Bio</label>
+            <label htmlFor="profile-bio">Bio</label>
             <textarea
-              id="prof-bio"
+              id="profile-bio"
               rows={3}
               value={bio}
-              onChange={(e) => setBio(e.target.value)}
+              onChange={(event) => setBio(event.target.value)}
               placeholder="Favorite openings, chess goals..."
             />
           </div>
@@ -109,29 +109,29 @@ export default function ProfilePage() {
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Change Password</h2>
-        {pwErr && <div className="alert-error">{pwErr}</div>}
-        {pwMsg && <div className="alert-success">{pwMsg}</div>}
+        {passwordErrorMessage && <div className="alert-error">{passwordErrorMessage}</div>}
+        {passwordSuccessMessage && <div className="alert-success">{passwordSuccessMessage}</div>}
 
         <form onSubmit={handlePasswordSave}>
           <div className="form-group">
-            <label htmlFor="curr-pw">Current Password</label>
+            <label htmlFor="current-password">Current Password</label>
             <input
-              id="curr-pw"
+              id="current-password"
               type="password"
               required
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
+              onChange={(event) => setCurrentPassword(event.target.value)}
             />
           </div>
           <div className="form-group">
-            <label htmlFor="new-pw">New Password</label>
+            <label htmlFor="new-password">New Password</label>
             <input
-              id="new-pw"
+              id="new-password"
               type="password"
               required
               minLength={8}
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              onChange={(event) => setNewPassword(event.target.value)}
             />
           </div>
           <button type="submit" className="btn">

@@ -1,5 +1,7 @@
 from django.urls import path
 
+from config.constants import API_ROUTES, URL_NAMES
+
 from .views import (
     AdminReportListView,
     AdminReportReviewView,
@@ -11,11 +13,23 @@ from .views import (
 )
 
 urlpatterns = [
-    path("reports", ReportCreateView.as_view(), name="report-create"),
-    path("reports/mine", MyReportsListView.as_view(), name="report-mine"),
-    path("admin/reports", AdminReportListView.as_view(), name="admin-report-list"),
-    path("admin/reports/<int:report_id>", AdminReportReviewView.as_view(), name="admin-report-review"),
-    path("admin/users", AdminUserListView.as_view(), name="admin-user-list"),
-    path("admin/users/<int:user_id>/suspend", AdminSuspendUserView.as_view(), name="admin-user-suspend"),
-    path("admin/users/<int:user_id>/restore", AdminRestoreUserView.as_view(), name="admin-user-restore"),
+    path(API_ROUTES["REPORT_CREATE"], ReportCreateView.as_view(), name=URL_NAMES["REPORT_CREATE"]),
+    path(API_ROUTES["REPORT_MINE"], MyReportsListView.as_view(), name=URL_NAMES["REPORT_MINE"]),
+    path(API_ROUTES["ADMIN_REPORTS"], AdminReportListView.as_view(), name=URL_NAMES["ADMIN_REPORTS"]),
+    path(
+        API_ROUTES["ADMIN_REPORT_REVIEW"],
+        AdminReportReviewView.as_view(),
+        name=URL_NAMES["ADMIN_REPORT_REVIEW"],
+    ),
+    path(API_ROUTES["ADMIN_USERS"], AdminUserListView.as_view(), name=URL_NAMES["ADMIN_USERS"]),
+    path(
+        API_ROUTES["ADMIN_USER_SUSPEND"],
+        AdminSuspendUserView.as_view(),
+        name=URL_NAMES["ADMIN_USER_SUSPEND"],
+    ),
+    path(
+        API_ROUTES["ADMIN_USER_RESTORE"],
+        AdminRestoreUserView.as_view(),
+        name=URL_NAMES["ADMIN_USER_RESTORE"],
+    ),
 ]

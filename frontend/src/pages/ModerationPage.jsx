@@ -2,9 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { moderationApi } from '../services/api'
 
+const ADMIN_ROLE = 'ADMIN'
+const ACTIVE_STATUS = 'ACTIVE'
+const SUSPENDED_STATUS = 'SUSPENDED'
+
 export default function ModerationPage() {
   const { user } = useAuth()
-  const isAdmin = user?.role === 'ADMIN'
+  const isAdmin = user?.role === ADMIN_ROLE
 
   const [reportedUserId, setReportedUserId] = useState('')
   const [reason, setReason] = useState('')
@@ -12,34 +16,34 @@ export default function ModerationPage() {
   const [myReports, setMyReports] = useState([])
   const [adminReports, setAdminReports] = useState([])
   const [adminUsers, setAdminUsers] = useState([])
-  const [error, setError] = useState('')
-  const [feedback, setFeedback] = useState('')
+  const [errorMessage, setErrorMessage] = useState('')
+  const [feedbackMessage, setFeedbackMessage] = useState('')
 
-  const loadData = useCallback(async () => {
+  const loadModerationData = useCallback(async () => {
     try {
-      const mine = await moderationApi.myReports()
-      setMyReports(mine)
+      const filedReports = await moderationApi.fetchMyReports()
+      setMyReports(filedReports)
       if (isAdmin) {
-        const [reports, users] = await Promise.all([
-          moderationApi.adminReports(),
-          moderationApi.adminUsers(),
+        const [allReports, allUsers] = await Promise.all([
+          moderationApi.fetchAdminReports(),
+          moderationApi.fetchAdminUsers(),
         ])
-        setAdminReports(reports)
-        setAdminUsers(users)
+        setAdminReports(allReports)
+        setAdminUsers(allUsers)
       }
-    } catch (err) {
-      setError(err.message)
+    } catch (error) {
+      setErrorMessage(error.message)
     }
   }, [isAdmin])
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    loadModerationData()
+  }, [loadModerationData])
 
-  const handleSubmitReport = async (e) => {
-    e.preventDefault()
-    setError('')
-    setFeedback('')
+  const handleSubmitReport = async (event) => {
+    event.preventDefault()
+    setErrorMessage('')
+    setFeedbackMessage('')
     try {
       await moderationApi.createReport({
         reported_user_id: Number(reportedUserId),
@@ -49,41 +53,41 @@ export default function ModerationPage() {
       setReportedUserId('')
       setReason('')
       setMessageContent('')
-      setFeedback('Report submitted to administrators.')
-      await loadData()
-    } catch (err) {
-      setError(err.message)
+      setFeedbackMessage('Report submitted to administrators.')
+      await loadModerationData()
+    } catch (error) {
+      setErrorMessage(error.message)
     }
   }
 
-  const handleReview = async (reportId, nextStatus) => {
-    setError('')
+  const handleReviewReport = async (reportId, nextStatus) => {
+    setErrorMessage('')
     try {
       await moderationApi.reviewReport(reportId, { status: nextStatus })
-      await loadData()
-    } catch (err) {
-      setError(err.message)
+      await loadModerationData()
+    } catch (error) {
+      setErrorMessage(error.message)
     }
   }
 
-  const handleToggleSuspend = async (targetUser) => {
-    setError('')
+  const handleToggleSuspension = async (targetUser) => {
+    setErrorMessage('')
     try {
-      if (targetUser.status === 'SUSPENDED') {
+      if (targetUser.status === SUSPENDED_STATUS) {
         await moderationApi.restoreUser(targetUser.id)
       } else {
         await moderationApi.suspendUser(targetUser.id)
       }
-      await loadData()
-    } catch (err) {
-      setError(err.message)
+      await loadModerationData()
+    } catch (error) {
+      setErrorMessage(error.message)
     }
   }
 
   return (
     <div>
-      {error && <div className="alert-error">{error}</div>}
-      {feedback && <div className="alert-success">{feedback}</div>}
+      {errorMessage && <div className="alert-error">{errorMessage}</div>}
+      {feedbackMessage && <div className="alert-success">{feedbackMessage}</div>}
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Report a Player</h2>
@@ -96,7 +100,7 @@ export default function ModerationPage() {
               min="1"
               required
               value={reportedUserId}
-              onChange={(e) => setReportedUserId(e.target.value)}
+              onChange={(event) => setReportedUserId(event.target.value)}
             />
           </div>
           <div className="form-group">
@@ -107,7 +111,7 @@ export default function ModerationPage() {
               required
               minLength={3}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(event) => setReason(event.target.value)}
               placeholder="Describe the misconduct..."
             />
           </div>
@@ -116,7 +120,7 @@ export default function ModerationPage() {
             <input
               id="rep-msg"
               value={messageContent}
-              onChange={(e) => setMessageContent(e.target.value)}
+              onChange={(event) => setMessageContent(event.target.value)}
               placeholder="Quoted chat message"
             />
           </div>
@@ -141,12 +145,14 @@ export default function ModerationPage() {
               </tr>
             </thead>
             <tbody>
-              {myReports.map((r) => (
-                <tr key={r.id}>
-                  <td>#{r.id}</td>
-                  <td>{r.reported_username}</td>
-                  <td>{r.reason}</td>
-                  <td><span className="badge">{r.status}</span></td>
+              {myReports.map((report) => (
+                <tr key={report.id}>
+                  <td>#{report.id}</td>
+                  <td>{report.reported_username}</td>
+                  <td>{report.reason}</td>
+                  <td>
+                    <span className="badge">{report.status}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -170,25 +176,29 @@ export default function ModerationPage() {
                 </tr>
               </thead>
               <tbody>
-                {adminReports.map((r) => (
-                  <tr key={r.id}>
-                    <td>#{r.id}</td>
-                    <td>{r.reporter_username}</td>
-                    <td>{r.reported_username} ({r.reported_user_status})</td>
-                    <td>{r.reason}</td>
-                    <td><span className="badge">{r.status}</span></td>
+                {adminReports.map((report) => (
+                  <tr key={report.id}>
+                    <td>#{report.id}</td>
+                    <td>{report.reporter_username}</td>
+                    <td>
+                      {report.reported_username} ({report.reported_user_status})
+                    </td>
+                    <td>{report.reason}</td>
+                    <td>
+                      <span className="badge">{report.status}</span>
+                    </td>
                     <td className="row-actions">
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => handleReview(r.id, 'ACTION_TAKEN')}
+                        onClick={() => handleReviewReport(report.id, 'ACTION_TAKEN')}
                       >
                         Action Taken
                       </button>
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => handleReview(r.id, 'DISMISSED')}
+                        onClick={() => handleReviewReport(report.id, 'DISMISSED')}
                       >
                         Dismiss
                       </button>
@@ -213,25 +223,31 @@ export default function ModerationPage() {
                 </tr>
               </thead>
               <tbody>
-                {adminUsers.map((u) => (
-                  <tr key={u.id}>
-                    <td>{u.id}</td>
-                    <td>{u.username}</td>
-                    <td>{u.role}</td>
-                    <td>{u.rating}</td>
+                {adminUsers.map((managedUser) => (
+                  <tr key={managedUser.id}>
+                    <td>{managedUser.id}</td>
+                    <td>{managedUser.username}</td>
+                    <td>{managedUser.role}</td>
+                    <td>{managedUser.rating}</td>
                     <td>
-                      <span className={`badge ${u.status === 'ACTIVE' ? 'badge-active' : 'badge-suspended'}`}>
-                        {u.status}
+                      <span
+                        className={`badge ${
+                          managedUser.status === ACTIVE_STATUS ? 'badge-active' : 'badge-suspended'
+                        }`}
+                      >
+                        {managedUser.status}
                       </span>
                     </td>
                     <td>
-                      {u.id !== user.id && (
+                      {managedUser.id !== user.id && (
                         <button
                           type="button"
-                          className={`btn ${u.status === 'ACTIVE' ? 'btn-danger' : 'btn-secondary'}`}
-                          onClick={() => handleToggleSuspend(u)}
+                          className={`btn ${
+                            managedUser.status === ACTIVE_STATUS ? 'btn-danger' : 'btn-secondary'
+                          }`}
+                          onClick={() => handleToggleSuspension(managedUser)}
                         >
-                          {u.status === 'ACTIVE' ? 'Suspend' : 'Restore'}
+                          {managedUser.status === ACTIVE_STATUS ? 'Suspend' : 'Restore'}
                         </button>
                       )}
                     </td>

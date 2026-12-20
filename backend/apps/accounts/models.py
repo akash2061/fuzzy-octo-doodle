@@ -1,10 +1,10 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from config.constants import PROVISIONAL_ELO_RATING
+
 
 class User(AbstractUser):
-    """Platform user supporting Registered Player and Administrator roles."""
-
     class Role(models.TextChoices):
         PLAYER = "PLAYER", "Player"
         ADMIN = "ADMIN", "Administrator"
@@ -19,7 +19,7 @@ class User(AbstractUser):
         choices=Role.choices,
         default=Role.PLAYER,
     )
-    rating = models.IntegerField(default=1200)
+    rating = models.IntegerField(default=PROVISIONAL_ELO_RATING)
     status = models.CharField(
         max_length=16,
         choices=Status.choices,

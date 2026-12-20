@@ -1,79 +1,108 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api'
+import { API_BASE_URL, API_ENDPOINTS } from './endpoints'
 
-const TOKEN_KEY = 'chess_access_token'
+const ACCESS_TOKEN_STORAGE_KEY = 'chess_access_token'
+const JSON_CONTENT_TYPE = 'application/json'
 
 export function getStoredToken() {
-  return localStorage.getItem(TOKEN_KEY)
+  return localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)
 }
 
-export function setStoredToken(token) {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token)
-  } else {
-    localStorage.removeItem(TOKEN_KEY)
+export function setStoredToken(accessToken) {
+  if (accessToken) {
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken)
+    return
   }
+  localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY)
 }
 
-function extractErrorMessage(data, fallback) {
-  if (!data) return fallback
-  if (typeof data.detail === 'string') return data.detail
-  if (typeof data.message === 'string') return data.message
-  const firstKey = Object.keys(data)[0]
-  if (firstKey) {
-    const val = data[firstKey]
-    if (Array.isArray(val) && val.length > 0) return `${firstKey}: ${val[0]}`
-    if (typeof val === 'string') return `${firstKey}: ${val}`
+function extractErrorMessage(responseBody, fallbackMessage) {
+  if (!responseBody) {
+    return fallbackMessage
   }
-  return fallback
+  if (typeof responseBody.detail === 'string') {
+    return responseBody.detail
+  }
+  if (typeof responseBody.message === 'string') {
+    return responseBody.message
+  }
+  const firstErrorField = Object.keys(responseBody)[0]
+  if (firstErrorField) {
+    const fieldValue = responseBody[firstErrorField]
+    if (Array.isArray(fieldValue) && fieldValue.length > 0) {
+      return `${firstErrorField}: ${fieldValue[0]}`
+    }
+    if (typeof fieldValue === 'string') {
+      return `${firstErrorField}: ${fieldValue}`
+    }
+  }
+  return fallbackMessage
+}
+
+function buildRequestHeaders(requiresAuth) {
+  const headers = { 'Content-Type': JSON_CONTENT_TYPE }
+  if (requiresAuth) {
+    const accessToken = getStoredToken()
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`
+    }
+  }
+  return headers
+}
+
+function appendQueryParam(path, key, value) {
+  if (!value) {
+    return path
+  }
+  return `${path}?${key}=${encodeURIComponent(value)}`
 }
 
 export async function apiRequest(path, { method = 'GET', body, auth = true } = {}) {
-  const headers = { 'Content-Type': 'application/json' }
-  if (auth) {
-    const token = getStoredToken()
-    if (token) {
-      headers.Authorization = `Bearer ${token}`
-    }
-  }
-
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
-    headers,
+    headers: buildRequestHeaders(auth),
     body: body ? JSON.stringify(body) : undefined,
   })
 
-  const isJson = response.headers.get('content-type')?.includes('application/json')
-  const data = isJson ? await response.json() : null
+  const responseIsJson = response.headers.get('content-type')?.includes(JSON_CONTENT_TYPE)
+  const responseBody = responseIsJson ? await response.json() : null
 
   if (!response.ok) {
-    const err = new Error(extractErrorMessage(data, `Request failed (${response.status})`))
-    err.status = response.status
-    err.data = data
-    throw err
+    const apiError = new Error(
+      extractErrorMessage(responseBody, `Request failed (${response.status})`)
+    )
+    apiError.status = response.status
+    apiError.data = responseBody
+    throw apiError
   }
 
-  return data
+  return responseBody
 }
 
 export const authApi = {
-  register: (payload) => apiRequest('/auth/register', { method: 'POST', body: payload, auth: false }),
-  login: (payload) => apiRequest('/auth/login', { method: 'POST', body: payload, auth: false }),
-  logout: () => apiRequest('/auth/logout', { method: 'POST' }),
-  me: () => apiRequest('/users/me'),
-  updateProfile: (payload) => apiRequest('/users/me', { method: 'PATCH', body: payload }),
-  changePassword: (payload) => apiRequest('/auth/change-password', { method: 'POST', body: payload }),
+  register: (payload) =>
+    apiRequest(API_ENDPOINTS.AUTH.REGISTER, { method: 'POST', body: payload, auth: false }),
+  login: (payload) =>
+    apiRequest(API_ENDPOINTS.AUTH.LOGIN, { method: 'POST', body: payload, auth: false }),
+  logout: () => apiRequest(API_ENDPOINTS.AUTH.LOGOUT, { method: 'POST' }),
+  fetchCurrentUser: () => apiRequest(API_ENDPOINTS.USERS.ME),
+  updateProfile: (payload) =>
+    apiRequest(API_ENDPOINTS.USERS.ME, { method: 'PATCH', body: payload }),
+  changePassword: (payload) =>
+    apiRequest(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, { method: 'POST', body: payload }),
 }
 
 export const moderationApi = {
-  createReport: (payload) => apiRequest('/reports', { method: 'POST', body: payload }),
-  myReports: () => apiRequest('/reports/mine'),
-  adminReports: (statusFilter) =>
-    apiRequest(`/admin/reports${statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : ''}`),
+  createReport: (payload) =>
+    apiRequest(API_ENDPOINTS.REPORTS.CREATE, { method: 'POST', body: payload }),
+  fetchMyReports: () => apiRequest(API_ENDPOINTS.REPORTS.MINE),
+  fetchAdminReports: (statusFilter) =>
+    apiRequest(appendQueryParam(API_ENDPOINTS.ADMIN.REPORTS, 'status', statusFilter)),
   reviewReport: (reportId, payload) =>
-    apiRequest(`/admin/reports/${reportId}`, { method: 'PATCH', body: payload }),
-  adminUsers: (query = '') =>
-    apiRequest(`/admin/users${query ? `?query=${encodeURIComponent(query)}` : ''}`),
-  suspendUser: (userId) => apiRequest(`/admin/users/${userId}/suspend`, { method: 'POST' }),
-  restoreUser: (userId) => apiRequest(`/admin/users/${userId}/restore`, { method: 'POST' }),
+    apiRequest(API_ENDPOINTS.ADMIN.REPORT_DETAIL(reportId), { method: 'PATCH', body: payload }),
+  fetchAdminUsers: (usernameQuery = '') =>
+    apiRequest(appendQueryParam(API_ENDPOINTS.ADMIN.USERS, 'query', usernameQuery)),
+  suspendUser: (userId) =>
+    apiRequest(API_ENDPOINTS.ADMIN.SUSPEND_USER(userId), { method: 'POST' }),
+  restoreUser: (userId) =>
+    apiRequest(API_ENDPOINTS.ADMIN.RESTORE_USER(userId), { method: 'POST' }),
 }

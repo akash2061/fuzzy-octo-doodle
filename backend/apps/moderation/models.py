@@ -3,8 +3,6 @@ from django.db import models
 
 
 class Report(models.Model):
-    """Player misconduct or abusive chat report reviewed by administrators."""
-
     class Status(models.TextChoices):
         PENDING = "PENDING", "Pending"
         REVIEWED = "REVIEWED", "Reviewed"

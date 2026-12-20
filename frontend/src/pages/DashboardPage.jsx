@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { ROUTES } from '../app/routes'
 import { useAuth } from '../context/AuthContext'
 
 export default function DashboardPage() {
@@ -19,26 +20,34 @@ export default function DashboardPage() {
         ) : (
           <p className="muted" style={{ marginBottom: 0 }}>
             You are browsing as a Guest.{' '}
-            <Link to="/auth">Register or log in</Link> to unlock rated matchmaking, private rooms, chat, friends, history, and tournaments.
+            <Link to={ROUTES.AUTH}>Register or log in</Link> to unlock rated matchmaking, private rooms, chat, friends, history, and tournaments.
           </p>
         )}
       </div>
 
       <div className="grid">
         <div className="card">
-          <h3>Online Matchmaking</h3>
+          <h3>Private Rooms & Live Play</h3>
           <p className="muted">
             {isGuest
-              ? 'Registered players only. Sign up to play rated Bullet, Blitz, Rapid, and Classical games.'
-              : 'Coming in Phase 2–3: real-time rated matchmaking (±200 to ±400 Elo) and private rooms.'}
+              ? 'Registered players only. Sign up to create or join real-time private rooms with clocks and reconnect protection.'
+              : 'Create or join a real-time private room with Bullet, Blitz, Rapid, or Classical time controls.'}
           </p>
+          {user && (
+            <Link to={ROUTES.PLAY} className="btn">
+              Play Now
+            </Link>
+          )}
         </div>
 
         <div className="card">
-          <h3>Play vs Computer</h3>
+          <h3>Local Two-Player</h3>
           <p className="muted">
-            Coming in Phase 4: Stockfish-powered AI opponent (Guests limited to Beginner & Intermediate).
+            Play pass-and-play chess on one device with legal move validation and optional clocks (unrated, not saved).
           </p>
+          <Link to={ROUTES.LOCAL} className="btn btn-secondary">
+            Open Local Board
+          </Link>
         </div>
 
         <div className="card">
@@ -49,7 +58,7 @@ export default function DashboardPage() {
               : 'Create an account to get a 1200 provisional Elo profile.'}
           </p>
           {user && (
-            <Link to="/profile" className="btn btn-secondary">
+            <Link to={ROUTES.PROFILE} className="btn btn-secondary">
               Open Profile
             </Link>
           )}
@@ -63,7 +72,7 @@ export default function DashboardPage() {
               : 'Report misconduct or view your submitted reports.'}
           </p>
           {user && (
-            <Link to="/moderation" className="btn btn-secondary">
+            <Link to={ROUTES.MODERATION} className="btn btn-secondary">
               {user.role === 'ADMIN' ? 'Admin Moderation' : 'Reports'}
             </Link>
           )}

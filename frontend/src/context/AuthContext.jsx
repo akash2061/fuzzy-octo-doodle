@@ -6,24 +6,24 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [isGuest, setIsGuest] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(true)
 
   const refreshProfile = useCallback(async () => {
-    const token = getStoredToken()
-    if (!token) {
+    const accessToken = getStoredToken()
+    if (!accessToken) {
       setUser(null)
-      setLoading(false)
+      setIsLoading(false)
       return
     }
     try {
-      const profile = await authApi.me()
+      const profile = await authApi.fetchCurrentUser()
       setUser(profile)
       setIsGuest(false)
     } catch {
       setStoredToken(null)
       setUser(null)
     } finally {
-      setLoading(false)
+      setIsLoading(false)
     }
   }, [])
 
@@ -32,11 +32,11 @@ export function AuthProvider({ children }) {
   }, [refreshProfile])
 
   const login = async (email, password) => {
-    const data = await authApi.login({ email, password })
-    setStoredToken(data.access_token)
-    setUser(data.user)
+    const authenticationResponse = await authApi.login({ email, password })
+    setStoredToken(authenticationResponse.access_token)
+    setUser(authenticationResponse.user)
     setIsGuest(false)
-    return data.user
+    return authenticationResponse.user
   }
 
   const register = async (username, email, password) => {
@@ -55,7 +55,7 @@ export function AuthProvider({ children }) {
         await authApi.logout()
       }
     } catch {
-      // Ignore network errors on logout
+      setStoredToken(null)
     } finally {
       setStoredToken(null)
       setUser(null)
@@ -68,7 +68,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         isGuest,
-        loading,
+        loading: isLoading,
         login,
         register,
         continueAsGuest,
@@ -83,9 +83,9 @@ export function AuthProvider({ children }) {
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) {
+  const authContext = useContext(AuthContext)
+  if (!authContext) {
     throw new Error('useAuth must be used inside AuthProvider')
   }
-  return ctx
+  return authContext
 }

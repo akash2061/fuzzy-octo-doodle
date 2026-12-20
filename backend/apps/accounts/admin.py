@@ -10,5 +10,7 @@ class UserAdmin(BaseUserAdmin):
     list_filter = ("role", "status", "is_staff")
     search_fields = ("username", "email")
     fieldsets = BaseUserAdmin.fieldsets + (
-        ("Chess Platform", {"fields": ("role", "rating", "status", "bio", "avatar_url", "country")}),
+        ("Chess Platform", {
+            "fields": ("role", "rating", "status", "bio", "avatar_url", "country")
+        }),
     )
