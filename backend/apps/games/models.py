@@ -70,6 +70,8 @@ class Game(models.Model):
         choices=Mode.choices,
         default=Mode.PRIVATE,
     )
+    is_rated = models.BooleanField(default=False)
+    ratings_applied = models.BooleanField(default=False)
     status = models.CharField(
         max_length=16,
         choices=Status.choices,

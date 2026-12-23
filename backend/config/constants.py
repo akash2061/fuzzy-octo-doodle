@@ -1,7 +1,79 @@
 API_PREFIX = "api/"
 ADMIN_PREFIX = "admin/"
 
+DEFAULT_API_PAGE_SIZE = 20
+ACCESS_TOKEN_LIFETIME_HOURS = 2
+REFRESH_TOKEN_LIFETIME_DAYS = 7
+
 PROVISIONAL_ELO_RATING = 1200
+ELO_K_FACTOR = 32
+ELO_SCALE_FACTOR = 400
+ELO_SCORE_WIN = 1.0
+ELO_SCORE_DRAW = 0.5
+ELO_SCORE_LOSS = 0.0
+PERCENTAGE_SCALE = 100
+
+MATCHMAKING_INITIAL_RANGE = 200
+MATCHMAKING_WIDEN_STEP = 100
+MATCHMAKING_WIDEN_INTERVAL_SECONDS = 30
+MATCHMAKING_MAX_RANGE = 400
+MATCHMAKING_AI_FALLBACK_SECONDS = 90
+QUEUE_STATUS_IDLE = "IDLE"
+
+AI_DIFFICULTY_BEGINNER = "BEGINNER"
+AI_DIFFICULTY_INTERMEDIATE = "INTERMEDIATE"
+AI_DIFFICULTY_ADVANCED = "ADVANCED"
+AI_DIFFICULTY_MASTER = "MASTER"
+AI_GUEST_ALLOWED_DIFFICULTIES = (AI_DIFFICULTY_BEGINNER, AI_DIFFICULTY_INTERMEDIATE)
+AI_DIFFICULTY_SETTINGS = (
+    {
+        "key": AI_DIFFICULTY_BEGINNER,
+        "label": "Beginner",
+        "guest_allowed": True,
+        "skill_level": 2,
+        "depth": 4,
+        "time_limit_seconds": 0.1,
+    },
+    {
+        "key": AI_DIFFICULTY_INTERMEDIATE,
+        "label": "Intermediate",
+        "guest_allowed": True,
+        "skill_level": 8,
+        "depth": 8,
+        "time_limit_seconds": 0.25,
+    },
+    {
+        "key": AI_DIFFICULTY_ADVANCED,
+        "label": "Advanced",
+        "guest_allowed": False,
+        "skill_level": 14,
+        "depth": 12,
+        "time_limit_seconds": 0.4,
+    },
+    {
+        "key": AI_DIFFICULTY_MASTER,
+        "label": "Master",
+        "guest_allowed": False,
+        "skill_level": 20,
+        "depth": 16,
+        "time_limit_seconds": 0.6,
+    },
+)
+AI_GUEST_GAME_ID = "guest"
+AI_ENGINE_STOCKFISH = "STOCKFISH"
+AI_ENGINE_MOCK = "MOCK"
+AI_OPPONENT_DISPLAY_NAME = "Computer AI"
+
+PUZZLE_HISTORY_LIMIT = 20
+
+LEADERBOARD_PERIOD_GLOBAL = "global"
+LEADERBOARD_PERIOD_WEEKLY = "weekly"
+LEADERBOARD_PERIOD_MONTHLY = "monthly"
+LEADERBOARD_WEEKLY_DAYS = 7
+LEADERBOARD_MONTHLY_DAYS = 30
+LEADERBOARD_DEFAULT_LIMIT = 50
+RECENT_RATING_HISTORY_LIMIT = 20
+PUBLIC_RATING_HISTORY_LIMIT = 10
 
 MIN_USERNAME_LENGTH = 3
 MAX_USERNAME_LENGTH = 50
@@ -80,6 +152,10 @@ API_ROUTES = {
     "AUTH_LOGOUT": "auth/logout",
     "AUTH_CHANGE_PASSWORD": "auth/change-password",
     "USERS_ME": "users/me",
+    "USERS_ME_GAMES": "users/me/games",
+    "USERS_ME_STATISTICS": "users/me/statistics",
+    "LEADERBOARD": "leaderboard",
+    "PLAYER_RATING": "players/<int:player_id>/rating",
     "REPORT_CREATE": "reports",
     "REPORT_MINE": "reports/mine",
     "ADMIN_REPORTS": "admin/reports",
@@ -92,9 +168,21 @@ API_ROUTES = {
     "GAMES_ACTIVE": "games/active",
     "GAMES_TIME_CONTROLS": "games/time-controls",
     "GAMES_DETAIL": "games/<uuid:game_id>",
+    "GAMES_RECORD": "games/<uuid:game_id>/record",
+    "GAMES_EXPORT_PGN": "games/<uuid:game_id>/export/pgn",
     "GAMES_RESIGN": "games/<uuid:game_id>/resign",
     "GAMES_DRAW": "games/<uuid:game_id>/draw",
     "GAMES_TIMEOUT": "games/<uuid:game_id>/timeout",
+    "MATCHMAKING_QUEUE": "matchmaking/queue",
+    "AI_DIFFICULTIES": "ai/difficulties",
+    "AI_GAMES_CREATE": "ai/games",
+    "AI_GAMES_GUEST_MOVE": "ai/games/guest/move",
+    "AI_GAMES_DETAIL": "ai/games/<uuid:game_id>",
+    "AI_GAMES_MOVE": "ai/games/<uuid:game_id>/move",
+    "AI_GAMES_RESIGN": "ai/games/<uuid:game_id>/resign",
+    "PUZZLES_DAILY": "puzzles/daily",
+    "PUZZLES_ATTEMPT": "puzzles/<int:puzzle_id>/attempts",
+    "PUZZLES_HISTORY": "puzzles/history",
 }
 
 URL_NAMES = {
@@ -104,6 +192,10 @@ URL_NAMES = {
     "AUTH_LOGOUT": "auth-logout",
     "AUTH_CHANGE_PASSWORD": "auth-change-password",
     "USERS_ME": "users-me",
+    "USERS_ME_GAMES": "users-me-games",
+    "USERS_ME_STATISTICS": "users-me-statistics",
+    "LEADERBOARD": "leaderboard",
+    "PLAYER_RATING": "player-rating",
     "REPORT_CREATE": "report-create",
     "REPORT_MINE": "report-mine",
     "ADMIN_REPORTS": "admin-report-list",
@@ -116,7 +208,19 @@ URL_NAMES = {
     "GAMES_ACTIVE": "games-active",
     "GAMES_TIME_CONTROLS": "games-time-controls",
     "GAMES_DETAIL": "games-detail",
+    "GAMES_RECORD": "games-record",
+    "GAMES_EXPORT_PGN": "games-export-pgn",
     "GAMES_RESIGN": "games-resign",
     "GAMES_DRAW": "games-draw",
     "GAMES_TIMEOUT": "games-timeout",
+    "MATCHMAKING_QUEUE": "matchmaking-queue",
+    "AI_DIFFICULTIES": "ai-difficulties",
+    "AI_GAMES_CREATE": "ai-games-create",
+    "AI_GAMES_GUEST_MOVE": "ai-games-guest-move",
+    "AI_GAMES_DETAIL": "ai-games-detail",
+    "AI_GAMES_MOVE": "ai-games-move",
+    "AI_GAMES_RESIGN": "ai-games-resign",
+    "PUZZLES_DAILY": "puzzles-daily",
+    "PUZZLES_ATTEMPT": "puzzles-attempt",
+    "PUZZLES_HISTORY": "puzzles-history",
 }

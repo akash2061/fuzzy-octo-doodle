@@ -1,3 +1,4 @@
+from django.http import HttpResponse
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -27,7 +28,7 @@ from .services import GameService
 game_service = GameService()
 
 
-def _map_domain_error_response(error: GameDomainError) -> Response:
+def map_domain_error_response(error: GameDomainError) -> Response:
     if isinstance(error, GameNotFoundError):
         http_status = status.HTTP_404_NOT_FOUND
     elif isinstance(error, GamePermissionError):
@@ -62,7 +63,7 @@ class CreateGameView(APIView):
                 increment_seconds=time_control.get("increment_seconds", DEFAULT_INCREMENT_SECONDS),
             )
         except GameDomainError as error:
-            return _map_domain_error_response(error)
+            return map_domain_error_response(error)
 
         return Response(
             game_service.build_game_state_payload(created_game),
@@ -82,7 +83,7 @@ class JoinGameView(APIView):
                 room_code=serializer.validated_data["room_code"],
             )
         except GameDomainError as error:
-            return _map_domain_error_response(error)
+            return map_domain_error_response(error)
 
         state_payload = game_service.build_game_state_payload(joined_game)
         broadcast_game_state(str(joined_game.id), state_payload)
@@ -105,7 +106,7 @@ class GameDetailView(APIView):
         try:
             game, did_end = game_service.get_game_for_participant(game_id, request.user)
         except GameDomainError as error:
-            return _map_domain_error_response(error)
+            return map_domain_error_response(error)
 
         state_payload = game_service.build_game_state_payload(game)
         if did_end:
@@ -120,7 +121,7 @@ class ResignGameView(APIView):
         try:
             updated_game = game_service.resign_game(game_id=game_id, user=request.user)
         except GameDomainError as error:
-            return _map_domain_error_response(error)
+            return map_domain_error_response(error)
 
         state_payload = game_service.build_game_state_payload(updated_game)
         broadcast_game_state(str(updated_game.id), state_payload)
@@ -140,7 +141,7 @@ class DrawActionView(APIView):
                 action=serializer.validated_data["action"],
             )
         except GameDomainError as error:
-            return _map_domain_error_response(error)
+            return map_domain_error_response(error)
 
         state_payload = game_service.build_game_state_payload(updated_game)
         broadcast_game_state(str(updated_game.id), state_payload)
@@ -154,9 +155,43 @@ class CheckGameTimeoutView(APIView):
         try:
             game, did_end = game_service.get_game_for_participant(game_id, request.user)
         except GameDomainError as error:
-            return _map_domain_error_response(error)
+            return map_domain_error_response(error)
 
         state_payload = game_service.build_game_state_payload(game)
         if did_end:
             broadcast_game_state(str(game.id), state_payload)
         return Response(state_payload, status=status.HTTP_200_OK)
+
+
+class MyGamesHistoryView(APIView):
+    permission_classes = [IsActivePlayer]
+
+    def get(self, request):
+        history_rows = game_service.list_completed_games_for_user(request.user)
+        return Response(history_rows, status=status.HTTP_200_OK)
+
+
+class GameRecordView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, game_id):
+        try:
+            game = game_service.get_game_record(game_id, requesting_user=request.user)
+        except GameDomainError as error:
+            return map_domain_error_response(error)
+
+        return Response(game_service.build_game_record_payload(game), status=status.HTTP_200_OK)
+
+
+class GamePgnExportView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, game_id):
+        try:
+            game = game_service.get_game_record(game_id, requesting_user=request.user)
+        except GameDomainError as error:
+            return map_domain_error_response(error)
+
+        response = HttpResponse(game.pgn, content_type="application/x-chess-pgn")
+        response["Content-Disposition"] = f'attachment; filename="game-{game.id}.pgn"'
+        return response

@@ -1,14 +1,4 @@
-function groupMovesIntoPairs(moves) {
-  const pairs = []
-  for (let index = 0; index < moves.length; index += 2) {
-    pairs.push({
-      moveNumber: Math.floor(index / 2) + 1,
-      whiteMove: moves[index] || null,
-      blackMove: moves[index + 1] || null,
-    })
-  }
-  return pairs
-}
+import { groupMovesIntoPairs } from '../features/chess/gameFormatters'
 
 export default function MoveListPanel({ moves = [] }) {
   const movePairs = groupMovesIntoPairs(moves)

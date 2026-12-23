@@ -427,6 +427,40 @@ class GamesRESTAPITests(APITestCase):
         self.assertEqual(resign_response.data["result"], Game.Result.WHITE_WIN)
         self.assertEqual(resign_response.data["termination"], Game.Termination.RESIGNATION)
 
+    def test_match_history_shareable_record_and_pgn_export(self):
+        self.client.force_authenticate(user=self.white)
+        created = self.client.post(reverse("games-create"), {}, format="json")
+        game_id = created.data["game_id"]
+        room_code = created.data["room_code"]
+
+        self.client.force_authenticate(user=self.black)
+        self.client.post(reverse("games-join"), {"room_code": room_code}, format="json")
+
+        self.client.force_authenticate(user=self.outsider)
+        active_record_forbidden = self.client.get(reverse("games-record", kwargs={"game_id": game_id}))
+        self.assertEqual(active_record_forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        service = GameService()
+        service.make_move(game_id=game_id, user=self.white, uci_move="e2e4")
+        service.make_move(game_id=game_id, user=self.black, uci_move="e7e5")
+        service.resign_game(game_id=game_id, user=self.black)
+
+        self.client.force_authenticate(user=self.white)
+        history_response = self.client.get(reverse("users-me-games"))
+        self.assertEqual(history_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(history_response.data), 1)
+        self.assertEqual(history_response.data[0]["personal_result"], "WIN")
+
+        self.client.force_authenticate(user=None)
+        public_record_response = self.client.get(reverse("games-record", kwargs={"game_id": game_id}))
+        self.assertEqual(public_record_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(public_record_response.data["moves"]), 2)
+
+        pgn_response = self.client.get(reverse("games-export-pgn", kwargs={"game_id": game_id}))
+        self.assertEqual(pgn_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(pgn_response["Content-Type"], "application/x-chess-pgn")
+        self.assertIn("1. e4 e5", pgn_response.content.decode("utf-8"))
+
 
 class GameWebSocketTests(TransactionTestCase):
     def setUp(self):

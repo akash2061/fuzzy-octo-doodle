@@ -4,6 +4,14 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from .constants import (
+    ACCESS_TOKEN_LIFETIME_HOURS,
+    DEFAULT_API_PAGE_SIZE,
+    DEFAULT_RECONNECT_TIMEOUT_SECONDS,
+    MIN_PASSWORD_LENGTH,
+    REFRESH_TOKEN_LIFETIME_DAYS,
+)
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR.parent / ".env")
 
@@ -33,6 +41,10 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.moderation",
     "apps.games",
+    "apps.ratings",
+    "apps.matchmaking",
+    "apps.ai",
+    "apps.learning",
 ]
 
 MIDDLEWARE = [
@@ -80,8 +92,6 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
 ]
 
-MIN_PASSWORD_LENGTH = 8
-
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {
@@ -117,12 +127,12 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ),
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
-    "PAGE_SIZE": 20,
+    "PAGE_SIZE": DEFAULT_API_PAGE_SIZE,
 }
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=2),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ACCESS_TOKEN_LIFETIME": timedelta(hours=ACCESS_TOKEN_LIFETIME_HOURS),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=REFRESH_TOKEN_LIFETIME_DAYS),
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
 
@@ -142,4 +152,6 @@ else:
     }
 
 STOCKFISH_PATH = os.getenv("STOCKFISH_PATH", "").strip()
-RECONNECT_TIMEOUT_SECONDS = int(os.getenv("RECONNECT_TIMEOUT_SECONDS", "60"))
+RECONNECT_TIMEOUT_SECONDS = int(
+    os.getenv("RECONNECT_TIMEOUT_SECONDS", str(DEFAULT_RECONNECT_TIMEOUT_SECONDS))
+)

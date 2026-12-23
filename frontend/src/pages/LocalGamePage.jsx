@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { GAME_RESULT, GAME_STATUS, MILLISECONDS_PER_SECOND } from '../app/constants'
 import { ROUTES } from '../app/routes'
 import ChessBoard from '../components/ChessBoard'
 import GameClock from '../components/GameClock'
@@ -7,6 +8,7 @@ import MoveListPanel from '../components/MoveListPanel'
 import PromotionModal from '../components/PromotionModal'
 import { BOARD_THEMES, DEFAULT_BOARD_THEME } from '../features/chess/boardThemes'
 import { isPromotionMove, parseFenBoard, STARTING_FEN } from '../features/chess/fenUtils'
+import { formatOutcomeLabel } from '../features/chess/gameFormatters'
 import { applyLocalMove, getLocalLegalMoves } from '../features/chess/localChessRules'
 
 const LOCAL_TIME_CONTROLS = [
@@ -16,7 +18,7 @@ const LOCAL_TIME_CONTROLS = [
 ]
 
 function createInitialLocalState(timeControl) {
-  const initialMs = timeControl.initialSeconds * 1000
+  const initialMs = timeControl.initialSeconds * MILLISECONDS_PER_SECOND
   return {
     fen: STARTING_FEN,
     uciHistory: [],
@@ -25,8 +27,8 @@ function createInitialLocalState(timeControl) {
     legalMoves: getLocalLegalMoves(STARTING_FEN).map((move) => move.uci),
     moves: [],
     lastMoveUci: '',
-    status: 'ACTIVE',
-    result: 'ONGOING',
+    status: GAME_STATUS.ACTIVE,
+    result: GAME_RESULT.ONGOING,
     termination: 'NONE',
     whiteTimeRemainingMs: initialMs,
     blackTimeRemainingMs: initialMs,
@@ -65,7 +67,9 @@ export default function LocalGamePage() {
       const nowMs = Date.now()
       const elapsedMs = previous.hasClock ? Math.max(0, nowMs - previous.turnStartedAtMs) : 0
       const incrementMs =
-        moveOutcome.result === 'ONGOING' ? previous.incrementSeconds * 1000 : 0
+        moveOutcome.result === GAME_RESULT.ONGOING
+          ? previous.incrementSeconds * MILLISECONDS_PER_SECOND
+          : 0
       const nextWhiteMs =
         previous.turn === 'WHITE'
           ? Math.max(0, previous.whiteTimeRemainingMs - elapsedMs) + incrementMs
@@ -220,15 +224,10 @@ export default function LocalGamePage() {
             ))}
           </div>
 
-          {gameState.status === 'COMPLETED' && (
+          {gameState.status === GAME_STATUS.COMPLETED && (
             <div className="alert-success">
               <strong>Game Over:</strong>{' '}
-              {gameState.result === 'DRAW'
-                ? 'Draw'
-                : gameState.result === 'WHITE_WIN'
-                  ? 'White wins'
-                  : 'Black wins'}{' '}
-              ({gameState.termination.replaceAll('_', ' ')})
+              {formatOutcomeLabel(gameState.result, gameState.termination)}
             </div>
           )}
 

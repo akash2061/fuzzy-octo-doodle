@@ -88,6 +88,21 @@ class GameService:
         except (Game.DoesNotExist, ValueError):
             raise GameNotFoundError()
 
+    def get_game_by_id(self, game_id) -> Game:
+        return self._get_game_or_raise(game_id)
+
+    def _calculate_duration_seconds(self, game: Game) -> int | None:
+        if not game.started_at or not game.ended_at:
+            return None
+        return max(0, int((game.ended_at - game.started_at).total_seconds()))
+
+    def _resolve_personal_result(self, game: Game, user_id: int) -> str:
+        if game.result == Game.Result.DRAW:
+            return "DRAW"
+        if game.winner_id == user_id:
+            return "WIN"
+        return "LOSS"
+
     def _assert_participant(self, game: Game, user_id: int | None) -> None:
         if not game.is_participant(user_id):
             raise GamePermissionError()
@@ -168,6 +183,18 @@ class GameService:
         game.save(update_fields=["pgn"])
         return game
 
+    def _apply_ratings_if_rated(self, game: Game) -> Game:
+        if not game.is_rated or game.ratings_applied or game.status != Game.Status.COMPLETED:
+            return game
+        from apps.ratings.services import RatingService
+
+        RatingService().apply_game_result(game)
+        return self._get_game_or_raise(game.pk)
+
+    def _complete_game_post_processing(self, game: Game, outcome: str) -> Game:
+        game_with_pgn = self._persist_pgn(game, outcome)
+        return self._apply_ratings_if_rated(game_with_pgn)
+
     def _finalize_game(
         self,
         game: Game,
@@ -202,7 +229,7 @@ class GameService:
         if rows_updated != 1:
             return self._get_game_or_raise(game.pk)
 
-        return self._persist_pgn(self._get_game_or_raise(game.pk), result)
+        return self._complete_game_post_processing(self._get_game_or_raise(game.pk), result)
 
     def _check_disconnect_forfeit(self, game: Game, current_time: datetime) -> Game | None:
         timeout_seconds = get_reconnect_timeout_seconds()
@@ -462,7 +489,7 @@ class GameService:
 
         refreshed_game = self._get_game_or_raise(game.pk)
         if not game_is_ongoing:
-            return self._persist_pgn(refreshed_game, evaluation.outcome)
+            return self._complete_game_post_processing(refreshed_game, evaluation.outcome)
         return refreshed_game
 
     def resign_game(
@@ -582,6 +609,80 @@ class GameService:
             "server_timestamp": now.isoformat(),
         }
 
+    def get_game_record(self, game_id, requesting_user=None) -> Game:
+        game = self._get_game_or_raise(game_id)
+        if game.status != Game.Status.COMPLETED:
+            requester_id = requesting_user.id if requesting_user and requesting_user.is_authenticated else None
+            self._assert_participant(game, requester_id)
+        if game.status == Game.Status.COMPLETED and not game.pgn:
+            game = self._persist_pgn(game, game.result)
+        return game
+
+    def list_completed_games_for_user(self, user) -> list[dict]:
+        from apps.ratings.models import RatingHistory
+
+        games = list(
+            Game.objects.filter(
+                Q(white_player=user) | Q(black_player=user),
+                status=Game.Status.COMPLETED,
+            )
+            .select_related("white_player", "black_player", "winner")
+            .order_by("-ended_at", "-created_at")
+        )
+        rating_entries = RatingHistory.objects.filter(
+            game_id__in=[game.id for game in games],
+            player=user,
+        )
+        delta_by_game_id = {entry.game_id: entry for entry in rating_entries}
+
+        history_rows = []
+        for game in games:
+            player_color = game.get_player_color(user.id)
+            opponent = game.black_player if player_color == COLOR_WHITE else game.white_player
+            rating_entry = delta_by_game_id.get(game.id)
+            history_rows.append(
+                {
+                    "game_id": str(game.id),
+                    "mode": game.mode,
+                    "is_rated": game.is_rated,
+                    "time_control_category": game.time_control_category,
+                    "initial_seconds": game.initial_seconds,
+                    "increment_seconds": game.increment_seconds,
+                    "player_color": player_color,
+                    "opponent": _serialize_player(opponent),
+                    "result": game.result,
+                    "personal_result": self._resolve_personal_result(game, user.id),
+                    "termination": game.termination,
+                    "move_count": game.move_count,
+                    "rating_delta": rating_entry.rating_delta if rating_entry else None,
+                    "new_rating": rating_entry.new_rating if rating_entry else None,
+                    "duration_seconds": self._calculate_duration_seconds(game),
+                    "ended_at": game.ended_at.isoformat() if game.ended_at else None,
+                }
+            )
+        return history_rows
+
+    def build_game_record_payload(self, game: Game) -> dict:
+        from apps.ratings.models import RatingHistory
+
+        state_payload = self.build_game_state_payload(game)
+        rating_changes = {}
+        for entry in RatingHistory.objects.filter(game=game):
+            rating_changes[str(entry.player_id)] = {
+                "old_rating": entry.old_rating,
+                "new_rating": entry.new_rating,
+                "rating_delta": entry.rating_delta,
+                "outcome": entry.outcome,
+            }
+
+        return {
+            **state_payload,
+            "duration_seconds": self._calculate_duration_seconds(game),
+            "started_at": game.started_at.isoformat() if game.started_at else None,
+            "ended_at": game.ended_at.isoformat() if game.ended_at else None,
+            "rating_changes": rating_changes,
+        }
+
     def build_game_state_payload(self, game: Game, current_time: datetime | None = None) -> dict:
         now = current_time or timezone.now()
         clock_payload = self.build_clock_payload(game, current_time=now)
@@ -592,6 +693,8 @@ class GameService:
             "game_id": str(game.id),
             "room_code": game.room_code,
             "mode": game.mode,
+            "is_rated": game.is_rated,
+            "ratings_applied": game.ratings_applied,
             "status": game.status,
             "result": game.result,
             "termination": game.termination,

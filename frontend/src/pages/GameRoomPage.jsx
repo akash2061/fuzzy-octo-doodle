@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ROUTES } from '../app/routes'
+import {
+  CLIPBOARD_FEEDBACK_MS,
+  DEFAULT_RECONNECT_TIMEOUT_SECONDS,
+  GAME_STATUS,
+  MILLISECONDS_PER_SECOND,
+} from '../app/constants'
+import { gameReplayPath, ROUTES } from '../app/routes'
 import ChessBoard from '../components/ChessBoard'
 import GameClock from '../components/GameClock'
 import MoveListPanel from '../components/MoveListPanel'
@@ -8,24 +14,16 @@ import PromotionModal from '../components/PromotionModal'
 import { useAuth } from '../context/AuthContext'
 import { BOARD_THEMES, DEFAULT_BOARD_THEME } from '../features/chess/boardThemes'
 import { isPromotionMove, parseFenBoard } from '../features/chess/fenUtils'
+import { formatOutcomeLabel, formatTimeControl } from '../features/chess/gameFormatters'
 import { useGameSocket } from '../hooks/useGameSocket'
 import { gamesApi } from '../services/gamesApi'
-
-function formatOutcomeBanner(gameState) {
-  if (gameState.result === 'WHITE_WIN') {
-    return `White wins (${gameState.termination.replaceAll('_', ' ')})`
-  }
-  if (gameState.result === 'BLACK_WIN') {
-    return `Black wins (${gameState.termination.replaceAll('_', ' ')})`
-  }
-  return `Draw (${gameState.termination.replaceAll('_', ' ')})`
-}
 
 function secondsRemainingBeforeForfeit(disconnectedAtIso, timeoutSeconds, currentTimeMs) {
   if (!disconnectedAtIso) {
     return null
   }
-  const elapsedSeconds = (currentTimeMs - new Date(disconnectedAtIso).getTime()) / 1000
+  const elapsedSeconds =
+    (currentTimeMs - new Date(disconnectedAtIso).getTime()) / MILLISECONDS_PER_SECOND
   return Math.max(0, Math.ceil(timeoutSeconds - elapsedSeconds))
 }
 
@@ -116,7 +114,7 @@ export default function GameRoomPage() {
     onError: handleSocketError,
   })
 
-  const isGameActive = gameState?.status === 'ACTIVE'
+  const isGameActive = gameState?.status === GAME_STATUS.ACTIVE
   const anyDisconnected = Boolean(
     isGameActive && (gameState?.white_disconnected_at || gameState?.black_disconnected_at)
   )
@@ -176,7 +174,7 @@ export default function GameRoomPage() {
     playerColor === 'WHITE' ? gameState.black_disconnected_at : gameState.white_disconnected_at
   const forfeitCountdown = secondsRemainingBeforeForfeit(
     opponentDisconnectedAt,
-    gameState.reconnect_timeout_seconds || 60,
+    gameState.reconnect_timeout_seconds || DEFAULT_RECONNECT_TIMEOUT_SECONDS,
     tickNowMs
   )
 
@@ -216,7 +214,7 @@ export default function GameRoomPage() {
     try {
       await navigator.clipboard.writeText(gameState.room_code)
       setCopiedCode(true)
-      window.setTimeout(() => setCopiedCode(false), 1800)
+      window.setTimeout(() => setCopiedCode(false), CLIPBOARD_FEEDBACK_MS)
     } catch {
       setStatusNotice(`Room code: ${gameState.room_code}`)
     }
@@ -300,18 +298,27 @@ export default function GameRoomPage() {
         <div className="card">
           <div className="section-header" style={{ marginBottom: '0.5rem' }}>
             <h3 style={{ margin: 0 }}>
-              {gameState.time_control_category} ({Math.floor(gameState.initial_seconds / 60)}+{gameState.increment_seconds})
+              {formatTimeControl(
+                gameState.time_control_category,
+                gameState.initial_seconds,
+                gameState.increment_seconds
+              )}
             </h3>
-            <span
-              className={`badge ${
-                connectionStatus === 'connected' ? 'badge-active' : 'badge-suspended'
-              }`}
-            >
-              {connectionStatus}
-            </span>
+            <div className="row-actions" style={{ alignItems: 'center' }}>
+              <span className={`badge ${gameState.is_rated ? 'badge-active' : ''}`}>
+                {gameState.is_rated ? 'RATED' : 'CASUAL'}
+              </span>
+              <span
+                className={`badge ${
+                  connectionStatus === 'connected' ? 'badge-active' : 'badge-suspended'
+                }`}
+              >
+                {connectionStatus}
+              </span>
+            </div>
           </div>
 
-          {gameState.status === 'WAITING' && gameState.room_code && (
+          {gameState.status === GAME_STATUS.WAITING && gameState.room_code && (
             <div className="room-code-box">
               <div>
                 <div className="muted" style={{ fontSize: '0.82rem' }}>
@@ -336,9 +343,10 @@ export default function GameRoomPage() {
             <div className="alert-success">{statusNotice}</div>
           )}
 
-          {gameState.status === 'COMPLETED' && (
+          {gameState.status === GAME_STATUS.COMPLETED && (
             <div className="alert-success">
-              <strong>Game Over:</strong> {formatOutcomeBanner(gameState)}
+              <strong>Game Over:</strong>{' '}
+              {formatOutcomeLabel(gameState.result, gameState.termination)}
             </div>
           )}
 
@@ -427,6 +435,20 @@ export default function GameRoomPage() {
           <MoveListPanel moves={gameState.moves} />
 
           <div className="row-actions" style={{ marginTop: '1rem' }}>
+            {gameState.status === GAME_STATUS.COMPLETED && (
+              <>
+                <Link to={gameReplayPath(gameState.game_id)} className="btn">
+                  Replay / Share
+                </Link>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => gamesApi.downloadGamePgn(gameState.game_id)}
+                >
+                  Download PGN
+                </button>
+              </>
+            )}
             <Link to={ROUTES.PLAY} className="btn btn-secondary">
               Back to Lobby
             </Link>

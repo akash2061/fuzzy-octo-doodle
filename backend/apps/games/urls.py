@@ -8,7 +8,10 @@ from .views import (
     CreateGameView,
     DrawActionView,
     GameDetailView,
+    GamePgnExportView,
+    GameRecordView,
     JoinGameView,
+    MyGamesHistoryView,
     ResignGameView,
     TimeControlPresetListView,
 )
@@ -53,5 +56,20 @@ urlpatterns = [
         API_ROUTES["GAMES_TIMEOUT"],
         CheckGameTimeoutView.as_view(),
         name=URL_NAMES["GAMES_TIMEOUT"],
+    ),
+    path(
+        API_ROUTES["USERS_ME_GAMES"],
+        MyGamesHistoryView.as_view(),
+        name=URL_NAMES["USERS_ME_GAMES"],
+    ),
+    path(
+        API_ROUTES["GAMES_RECORD"],
+        GameRecordView.as_view(),
+        name=URL_NAMES["GAMES_RECORD"],
+    ),
+    path(
+        API_ROUTES["GAMES_EXPORT_PGN"],
+        GamePgnExportView.as_view(),
+        name=URL_NAMES["GAMES_EXPORT_PGN"],
     ),
 ]

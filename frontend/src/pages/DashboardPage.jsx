@@ -41,12 +41,58 @@ export default function DashboardPage() {
         </div>
 
         <div className="card">
+          <h3>Play vs Computer</h3>
+          <p className="muted">
+            {isGuest
+              ? 'Play Beginner or Intermediate AI (not saved or rated).'
+              : 'Challenge Stockfish or Built-in AI across Beginner to Master levels.'}
+          </p>
+          <Link to={ROUTES.AI} className="btn btn-secondary">
+            Play vs AI
+          </Link>
+        </div>
+
+        <div className="card">
+          <h3>Daily Chess Puzzle</h3>
+          <p className="muted">
+            Sharpen your tactics with today&apos;s puzzle, hints, and server-verified solutions.
+          </p>
+          <Link to={ROUTES.PUZZLES} className="btn btn-secondary">
+            Solve Daily Puzzle
+          </Link>
+        </div>
+
+        <div className="card">
           <h3>Local Two-Player</h3>
           <p className="muted">
             Play pass-and-play chess on one device with legal move validation and optional clocks (unrated, not saved).
           </p>
           <Link to={ROUTES.LOCAL} className="btn btn-secondary">
             Open Local Board
+          </Link>
+        </div>
+
+        <div className="card">
+          <h3>Match History & Replay</h3>
+          <p className="muted">
+            {user
+              ? 'Review completed matches move by move, export PGN files, and copy shareable links.'
+              : 'Registered players only. Sign up to save match history and PGN exports.'}
+          </p>
+          {user && (
+            <Link to={ROUTES.HISTORY} className="btn btn-secondary">
+              Open History
+            </Link>
+          )}
+        </div>
+
+        <div className="card">
+          <h3>Ratings & Leaderboard</h3>
+          <p className="muted">
+            View global, weekly, and monthly Elo rankings (K = 32) and track your personal statistics.
+          </p>
+          <Link to={ROUTES.LEADERBOARD} className="btn btn-secondary">
+            View Leaderboard
           </Link>
         </div>
 

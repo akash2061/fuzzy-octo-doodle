@@ -13,6 +13,28 @@ export const API_ENDPOINTS = {
   },
   USERS: {
     ME: '/users/me',
+    MY_GAMES: '/users/me/games',
+    MY_STATISTICS: '/users/me/statistics',
+  },
+  MATCHMAKING: {
+    QUEUE: '/matchmaking/queue',
+  },
+  RATINGS: {
+    LEADERBOARD: '/leaderboard',
+    PLAYER_RATING: (playerId) => `/players/${playerId}/rating`,
+  },
+  AI: {
+    DIFFICULTIES: '/ai/difficulties',
+    CREATE_GAME: '/ai/games',
+    GUEST_MOVE: '/ai/games/guest/move',
+    DETAIL: (gameId) => `/ai/games/${gameId}`,
+    MOVE: (gameId) => `/ai/games/${gameId}/move`,
+    RESIGN: (gameId) => `/ai/games/${gameId}/resign`,
+  },
+  PUZZLES: {
+    DAILY: '/puzzles/daily',
+    ATTEMPT: (puzzleId) => `/puzzles/${puzzleId}/attempts`,
+    HISTORY: '/puzzles/history',
   },
   GAMES: {
     CREATE: '/games',
@@ -20,6 +42,8 @@ export const API_ENDPOINTS = {
     ACTIVE: '/games/active',
     TIME_CONTROLS: '/games/time-controls',
     DETAIL: (gameId) => `/games/${gameId}`,
+    RECORD: (gameId) => `/games/${gameId}/record`,
+    EXPORT_PGN: (gameId) => `/games/${gameId}/export/pgn`,
     RESIGN: (gameId) => `/games/${gameId}/resign`,
     DRAW: (gameId) => `/games/${gameId}/draw`,
     TIMEOUT: (gameId) => `/games/${gameId}/timeout`,
